@@ -1,0 +1,87 @@
+# Created by 11Hopem
+# Copyright (c) 2026 11Hopem. All rights reserved.
+# Licensed under 11Hopem Proprietary License.
+
+version: "3.8"
+
+networks:
+  core-network:
+    name: homelab-core
+    driver: bridge
+
+services:
+  # 1. Reverse Proxy (Caddy with automatic Let's Encrypt SSL & Cloudflare DNS plugin)
+  reverse-proxy:
+    image: caddy:2-alpine
+    container_name: core-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - TZ=${TZ:-Europe/Istanbul}
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${APPDATA_DIR:-/tank/appdata}/caddy/data:/data
+      - ${APPDATA_DIR:-/tank/appdata}/caddy/config:/config
+    networks:
+      - core-network
+
+  # 2. Local DNS & Ad-Blocker (AdGuard Home)
+  adguard-home:
+    image: adguard/adguardhome:latest
+    container_name: core-adguard
+    restart: unless-stopped
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "3000:3000/tcp" # Web setup & management
+    environment:
+      - TZ=${TZ:-Europe/Istanbul}
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/adguard/work:/opt/adguardhome/work
+      - ${APPDATA_DIR:-/tank/appdata}/adguard/conf:/opt/adguardhome/conf
+    networks:
+      - core-network
+
+  # 3. Cloudflare Tunnel (Zero Trust Ingress without open router ports)
+  cloudflare-tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: core-cloudflared
+    restart: unless-stopped
+    command: tunnel run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    networks:
+      - core-network
+
+  # 4. Tailscale Subnet Router (Encrypted Peer-to-Peer Mesh VPN)
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: core-tailscale
+    hostname: homelab-server
+    restart: unless-stopped
+    environment:
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=false
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/tailscale:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    networks:
+      - core-network
+
+  # 5. Portainer (Visual Docker Environment Management)
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: core-portainer
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${APPDATA_DIR:-/tank/appdata}/portainer:/data
+    networks:
+      - core-network

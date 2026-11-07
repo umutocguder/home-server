@@ -1,0 +1,56 @@
+# Created by 11Hopem
+# Copyright (c) 2026 11Hopem. All rights reserved.
+# Licensed under 11Hopem Proprietary License.
+
+name: Homelab CI Pipeline
+
+on:
+  push:
+    branches:
+      - dev
+      - master
+  pull_request:
+    branches:
+      - dev
+      - master
+
+jobs:
+  validate-configs:
+    name: Validate Compose Stacks & Shell Scripts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Compose
+        run: |
+          docker compose version
+
+      - name: Verify Compose Syntax (Core Stack)
+        run: |
+          docker compose -f compose/core/docker-compose.yml config > /dev/null
+
+      - name: Verify Compose Syntax (Media Stack)
+        run: |
+          docker compose -f compose/media/docker-compose.yml config > /dev/null
+
+      - name: Verify Compose Syntax (Storage Cloud Stack)
+        run: |
+          docker compose -f compose/storage-cloud/docker-compose.yml config > /dev/null
+
+      - name: Verify Compose Syntax (Monitoring Stack)
+        run: |
+          docker compose -f compose/monitoring/docker-compose.yml config > /dev/null
+
+      - name: Verify Compose Syntax (Home Automation Stack)
+        run: |
+          docker compose -f compose/home-automation/docker-compose.yml config > /dev/null
+
+      - name: Verify Compose Syntax (AI Lab Stack)
+        run: |
+          docker compose -f compose/ai-lab/docker-compose.yml config > /dev/null
+
+      - name: Shell Scripts Syntax Check
+        run: |
+          bash -n scripts/*.sh

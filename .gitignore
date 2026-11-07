@@ -1,0 +1,55 @@
+# Created by 11Hopem
+# Copyright (c) 2026 11Hopem. All rights reserved.
+# Licensed under 11Hopem Proprietary License.
+
+# Environment and Secrets (STRICT ZERO LEAKAGE)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+*credentials*.json
+*service-account*.json
+secrets.json
+secrets.plist
+*.keystore
+id_rsa*
+id_ed25519*
+
+# Operating System & Disk Images
+*.iso
+*.img
+*.qcow2
+*.vmdk
+*.raw
+
+# Runtime Data & Storage Mounts
+data/
+appdata/
+media/
+backups/
+downloads/
+photos/
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+*.sql.gz
+
+# Logs & Temporary Files
+logs/
+*.log
+/tmp/
+
+# macOS & Editor artifacts
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+.idea/
+.vscode/

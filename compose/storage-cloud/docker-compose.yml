@@ -1,0 +1,78 @@
+# Created by 11Hopem
+# Copyright (c) 2026 11Hopem. All rights reserved.
+# Licensed under 11Hopem Proprietary License.
+
+version: "3.8"
+
+networks:
+  storage-network:
+    name: homelab-storage
+    driver: bridge
+
+services:
+  # 1. Central PostgreSQL Database for Cloud Apps
+  postgres-db:
+    image: postgres:16-alpine
+    container_name: storage-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=homelab
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme_secure_pass}
+      - POSTGRES_MULTIPLE_DATABASES=nextcloud,immich
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/postgres/data:/var/lib/postgresql/data
+    networks:
+      - storage-network
+
+  # 2. Redis In-Memory Cache
+  redis-cache:
+    image: redis:7-alpine
+    container_name: storage-redis
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/redis/data:/data
+    networks:
+      - storage-network
+
+  # 3. Nextcloud Enterprise File Cloud
+  nextcloud:
+    image: nextcloud:fpm-alpine
+    container_name: storage-nextcloud
+    restart: unless-stopped
+    environment:
+      - POSTGRES_HOST=storage-postgres
+      - POSTGRES_DB=nextcloud
+      - POSTGRES_USER=homelab
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme_secure_pass}
+      - REDIS_HOST=storage-redis
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/nextcloud/html:/var/www/html
+      - ${STORAGE_ROOT:-/tank}/cloud_data:/var/www/html/data
+    depends_on:
+      - postgres-db
+      - redis-cache
+    networks:
+      - storage-network
+
+  # 4. Immich Server (Self-Hosted Google Photos Alternative)
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:release
+    container_name: storage-immich
+    restart: unless-stopped
+    environment:
+      - DB_HOSTNAME=storage-postgres
+      - DB_DATABASE_NAME=immich
+      - DB_USERNAME=homelab
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-changeme_secure_pass}
+      - REDIS_HOSTNAME=storage-redis
+    volumes:
+      - ${PHOTOS_DIR:-/tank/photos}:/usr/src/app/upload
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "2283:2283"
+    depends_on:
+      - postgres-db
+      - redis-cache
+    networks:
+      - storage-network

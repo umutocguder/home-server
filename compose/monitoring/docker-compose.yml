@@ -1,0 +1,96 @@
+# Created by 11Hopem
+# Copyright (c) 2026 11Hopem. All rights reserved.
+# Licensed under 11Hopem Proprietary License.
+
+version: "3.8"
+
+networks:
+  monitoring-network:
+    name: homelab-monitoring
+    driver: bridge
+
+services:
+  # 1. Prometheus Time-Series Metrics Engine
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: monitor-prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${APPDATA_DIR:-/tank/appdata}/prometheus/data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - monitoring-network
+
+  # 2. Node Exporter (Physical Host Hardware Metrics)
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: monitor-node-exporter
+    restart: unless-stopped
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.rootfs=/rootfs"
+      - "--path.sysfs=/host/sys"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    ports:
+      - "9100:9100"
+    networks:
+      - monitoring-network
+
+  # 3. cAdvisor (Per-Container CPU/Memory/Network Profiler)
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: monitor-cadvisor
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices:
+      - /dev/kmsg
+    ports:
+      - "8081:8080"
+    networks:
+      - monitoring-network
+
+  # 4. Grafana Dashboards
+  grafana:
+    image: grafana/grafana:latest
+    container_name: monitor-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    ports:
+      - "3001:3000"
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/grafana/data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - monitoring-network
+
+  # 5. Uptime Kuma (Service Health & Telegram/Discord Alerts)
+  uptime-kuma:
+    image: louislam/uptime-kuma:latest
+    container_name: monitor-uptime-kuma
+    restart: unless-stopped
+    ports:
+      - "3002:3001"
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/uptime-kuma:/app/data
+    networks:
+      - monitoring-network

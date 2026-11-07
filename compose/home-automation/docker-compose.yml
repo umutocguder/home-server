@@ -1,0 +1,50 @@
+# Created by 11Hopem
+# Copyright (c) 2026 11Hopem. All rights reserved.
+# Licensed under 11Hopem Proprietary License.
+
+version: "3.8"
+
+services:
+  # 1. Home Assistant Core (Smart Home Orchestration)
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: automation-homeassistant
+    restart: unless-stopped
+    privileged: true
+    network_mode: host # Required for mDNS, HomeKit, and local IoT discovery
+    environment:
+      - TZ=${TZ:-Europe/Istanbul}
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+
+  # 2. Eclipse Mosquitto MQTT Broker
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: automation-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/mosquitto/config:/mosquitto/config
+      - ${APPDATA_DIR:-/tank/appdata}/mosquitto/data:/mosquitto/data
+      - ${APPDATA_DIR:-/tank/appdata}/mosquitto/log:/mosquitto/log
+
+  # 3. Zigbee2MQTT (Universal Zigbee Coordinator Bridge)
+  zigbee2mqtt:
+    image: koenkk/zigbee2mqtt:latest
+    container_name: automation-zigbee2mqtt
+    restart: unless-stopped
+    ports:
+      - "8085:8080" # Web frontend
+    environment:
+      - TZ=${TZ:-Europe/Istanbul}
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/zigbee2mqtt/data:/app/data
+      - /run/udev:/run/udev:ro
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0 # Zigbee coordinator dongle passthrough
+    depends_on:
+      - mosquitto
