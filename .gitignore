@@ -53,3 +53,5 @@ Icon
 .Trashes
 .idea/
 .vscode/
+
+graphify-out/
