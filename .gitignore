@@ -29,6 +29,7 @@ id_ed25519*
 data/
 appdata/
 media/
+!compose/media/
 backups/
 downloads/
 photos/

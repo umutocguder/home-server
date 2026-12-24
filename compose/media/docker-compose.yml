@@ -1,0 +1,100 @@
+# Created by 11Hopem
+# Copyright (c) 2026 11Hopem. All rights reserved.
+# Licensed under 11Hopem Proprietary License.
+
+version: "3.8"
+
+networks:
+  media-network:
+    name: homelab-media
+    driver: bridge
+
+services:
+  # 1. Media Streaming Server (Jellyfin with Intel QuickSync Hardware Transcoding)
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: media-jellyfin
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "8096:8096"
+    environment:
+      - TZ=${TZ:-Europe/Istanbul}
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/jellyfin/config:/config
+      - ${APPDATA_DIR:-/tank/appdata}/jellyfin/cache:/cache
+      - ${MEDIA_DIR:-/tank/media}:/media:ro
+    devices:
+      - /dev/dri:/dev/dri # Intel QuickSync / VA-API GPU passthrough
+    networks:
+      - media-network
+
+  # 2. Automated Torrent Downloader (qBittorrent-nox)
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: media-qbittorrent
+    restart: unless-stopped
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Istanbul}
+      - WEBUI_PORT=8080
+    ports:
+      - "8080:8080"
+      - "6881:6881"
+      - "6881:6881/udp"
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/qbittorrent/config:/config
+      - ${MEDIA_DIR:-/tank/media}/downloads:/downloads
+    networks:
+      - media-network
+
+  # 3. Torrent Indexer Manager (Prowlarr)
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: media-prowlarr
+    restart: unless-stopped
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Istanbul}
+    ports:
+      - "9696:9696"
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/prowlarr/config:/config
+    networks:
+      - media-network
+
+  # 4. Movies Management (Radarr)
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: media-radarr
+    restart: unless-stopped
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Istanbul}
+    ports:
+      - "7878:7878"
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/radarr/config:/config
+      - ${MEDIA_DIR:-/tank/media}:/media
+    networks:
+      - media-network
+
+  # 5. TV Series Management (Sonarr)
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: media-sonarr
+    restart: unless-stopped
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Istanbul}
+    ports:
+      - "8989:8989"
+    volumes:
+      - ${APPDATA_DIR:-/tank/appdata}/sonarr/config:/config
+      - ${MEDIA_DIR:-/tank/media}:/media
+    networks:
+      - media-network
